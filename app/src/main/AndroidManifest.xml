@@ -72,5 +72,33 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Bypass prompt and time up: own task, gone from recents, never kept in history. -->
+        <activity
+            android:name=".gate.BypassActivity"
+            android:exported="false"
+            android:taskAffinity="com.watchdog.app.gate"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".gate.TimeUpActivity"
+            android:exported="false"
+            android:taskAffinity="com.watchdog.app.gate"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
+        <service
+            android:name=".gate.WatchdogAccessibilityService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
     </application>
 </manifest>

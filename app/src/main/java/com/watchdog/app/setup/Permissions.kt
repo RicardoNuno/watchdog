@@ -42,6 +42,15 @@ object Permissions {
         Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
     )
 
+    fun hasAccessibility(context: Context) =
+        com.watchdog.app.gate.WatchdogAccessibilityService.isEnabled(context)
+
+    /** Android has no direct link to one service; this opens the list, where Watchdog is under downloaded apps. */
+    fun openAccessibility(context: Context) = startFirst(
+        context,
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+    )
+
     private fun startFirst(context: Context, vararg intents: Intent) {
         for (i in intents) {
             try {

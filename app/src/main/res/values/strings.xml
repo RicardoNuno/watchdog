@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Watchdog</string>
+    <string name="accessibility_description">Watchdog uses this to see which app comes to the front, so it can ask you to confirm apps opened without the launcher and end your time boxes. It does not read what is on the screen. Nothing leaves this phone.</string>
 </resources>

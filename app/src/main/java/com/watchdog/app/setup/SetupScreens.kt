@@ -153,7 +153,7 @@ fun SettingsScreen(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleC
     val context = LocalContext.current
     var permissionsOn by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
-        permissionsOn = Permissions.isDefaultHome(context) && Permissions.hasUsageAccess(context)
+        permissionsOn = Permissions.isDefaultHome(context) && Permissions.hasUsageAccess(context) && Permissions.hasAccessibility(context)
         onPauseOrDispose {}
     }
     val rules by vm.appRules.collectAsStateWithLifecycle()
@@ -202,12 +202,15 @@ fun PermissionsScreen(vm: RulesViewModel, editing: Boolean = false) {
     val context = LocalContext.current
     var home by remember { mutableStateOf(Permissions.isDefaultHome(context)) }
     var usage by remember { mutableStateOf(Permissions.hasUsageAccess(context)) }
+    var access by remember { mutableStateOf(Permissions.hasAccessibility(context)) }
     // Re-check whenever the user comes back from Android settings.
     LifecycleResumeEffect(Unit) {
         home = Permissions.isDefaultHome(context)
         usage = Permissions.hasUsageAccess(context)
+        access = Permissions.hasAccessibility(context)
         onPauseOrDispose {}
     }
+    val allOn = home && usage && access
     val homeRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         home = Permissions.isDefaultHome(context)
         if (!home) Permissions.openHomeSettings(context) // the dialog was skipped or refused
@@ -218,8 +221,8 @@ fun PermissionsScreen(vm: RulesViewModel, editing: Boolean = false) {
             if (editing) {
                 PrimaryButton("Done", onClick = { vm.back() })
             } else {
-                if (!(home && usage)) Small("Finish setup is available once both are on.", Modifier.align(Alignment.CenterHorizontally))
-                PrimaryButton("Finish setup", onClick = vm::next, enabled = home && usage)
+                if (!allOn) Small("Finish setup is available once all are on.", Modifier.align(Alignment.CenterHorizontally))
+                PrimaryButton("Finish setup", onClick = vm::next, enabled = allOn)
             }
         },
     ) {
@@ -238,6 +241,9 @@ fun PermissionsScreen(vm: RulesViewModel, editing: Boolean = false) {
             PermissionRow(
                 "Usage access", "Counts pick-ups, app opens and screen time.", usage,
             ) { Permissions.openUsageAccess(context) },
+            PermissionRow(
+                "Accessibility", "Sees which app opens, to ask before apps you didn’t choose and end time boxes. Reads nothing on screen.", access,
+            ) { Permissions.openAccessibility(context) },
         )
         ListCard(rows, key = { it.title }) { row ->
             Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

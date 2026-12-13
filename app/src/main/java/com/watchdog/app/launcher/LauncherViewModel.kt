@@ -1,16 +1,16 @@
 package com.watchdog.app.launcher
 
 import android.app.Application
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchdog.app.WatchdogApp
 import com.watchdog.app.data.Launch
+import com.watchdog.app.gate.ActiveTimebox
+import com.watchdog.app.gate.Timebox
 import com.watchdog.app.metrics.Today
 import com.watchdog.app.monitor.UsageAccess
 import com.watchdog.app.rules.AppMode
@@ -89,7 +89,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             suggestedPackage = matches.first().packageName, packageName = m.packageName, timeboxMinutes = timebox,
         )
         viewModelScope.launch { db.launchDao().insert(launch) }
-        ActiveTimebox.start(getApplication(), m.packageName, intention.trim(), now + timebox * 60_000L)
+        ActiveTimebox.start(getApplication(), Timebox(m.packageName, intention.trim(), timebox, now + timebox * 60_000L))
         return m.packageName
     }
 
@@ -107,16 +107,4 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         val TIMEBOX_OPTIONS = listOf(3, 5, 10)
     }
-}
-
-/** The time box running now. Read by the enforcement in the next step. */
-object ActiveTimebox {
-    private const val PREFS = "timebox"
-
-    fun start(context: Context, pkg: String, intention: String, endsAt: Long) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putString("pkg", pkg); putString("intention", intention); putLong("endsAt", endsAt)
-        }
-
-    fun clear(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { clear() }
 }

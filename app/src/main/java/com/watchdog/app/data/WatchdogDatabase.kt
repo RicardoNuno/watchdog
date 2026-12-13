@@ -7,15 +7,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [UsageEventEntity::class, AppRule::class, Profile::class, RuleChange::class, Launch::class],
-    version = 3,
+    entities = [UsageEventEntity::class, AppRule::class, Profile::class, RuleChange::class, Launch::class, Intervention::class],
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class WatchdogDatabase : RoomDatabase() {
     abstract fun usageEventDao(): UsageEventDao
     abstract fun rulesDao(): RulesDao
     abstract fun launchDao(): LaunchDao
+    abstract fun interventionDao(): InterventionDao
 
     companion object {
         fun create(context: Context): WatchdogDatabase =
