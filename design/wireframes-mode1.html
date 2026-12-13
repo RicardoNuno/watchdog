@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchdog — phone wireframes (mode 1)</title>
+<style>
+  :root {
+    --ground: #FAFAF8; --surface: #FFFFFF; --line: #E2E2DE; --tint: #ECECE8;
+    --ink: #1C1C1A; --muted: #5E5E58; --accent: #0F6B5F; --accent-tint: #E3EFEC;
+    --flag: #9A4A0B; --flag-tint: #F6E9DD;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 48px; background: #E9E9E5; color: var(--ink);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  h2.row { font-size: 32px; margin: 0 0 8px; }
+  p.row { margin: 0 0 24px; color: var(--muted); max-width: 70ch; }
+  .rowwrap { display: flex; flex-wrap: wrap; gap: 48px; margin-bottom: 72px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  figcaption { font-size: 14px; font-weight: 600; }
+  figcaption span { display: block; font-weight: 400; color: var(--muted); max-width: 390px; }
+
+  .phone { width: 390px; height: 844px; background: var(--ground); border-radius: 28px;
+           border: 1px solid #CFCFCA; padding: 48px 24px 28px; display: flex;
+           flex-direction: column; gap: 22px; overflow: hidden; }
+  .phone h1 { margin: 0; font-size: 26px; font-weight: 600; line-height: 1.2; }
+  .phone p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .spacer { flex: 1; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+          display: flex; flex-direction: column; gap: 14px; }
+  .field { height: 52px; border: 1.5px solid var(--accent); border-radius: 14px; padding: 0 16px;
+           font-size: 17px; background: var(--surface); width: 100%; }
+  textarea.field { height: auto; padding: 14px 16px; line-height: 1.45; resize: none; font-size: 16px; }
+  .primary { min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: #fff;
+             font-size: 16px; font-weight: 600; width: 100%; }
+  .secondary { min-height: 52px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+               font-size: 16px; font-weight: 500; width: 100%; }
+  .link { min-height: 44px; border: 0; background: none; color: var(--accent); font-size: 15px;
+          font-weight: 500; text-decoration: underline; align-self: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line);
+          background: var(--surface); font-size: 14px; }
+  .chip.on { border: 1.5px solid var(--accent); background: var(--accent-tint); color: var(--accent); font-weight: 600; }
+  .tile { width: 44px; height: 44px; border-radius: 12px; background: var(--tint); flex: none;
+          display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; }
+  .progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .progress i { height: 4px; border-radius: 2px; background: var(--line); }
+  .progress i.on { background: var(--accent); }
+  .note { background: var(--tint); border-radius: 14px; padding: 14px 16px; font-size: 14px; line-height: 1.45; }
+  .list { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .item .name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+  .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line);
+         border-radius: 10px; overflow: hidden; width: 168px; flex: none; }
+  .seg button { min-height: 36px; border: 0; border-left: 1px solid var(--line); background: var(--surface); font-size: 11.5px; padding: 0; }
+  .seg button:first-child { border-left: 0; }
+  .seg .on-d { background: var(--accent-tint); color: var(--accent); font-weight: 600; }
+  .seg .on-n { background: var(--tint); font-weight: 600; }
+  .seg .on-f { background: var(--flag-tint); color: var(--flag); font-weight: 600; }
+  .switch { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; flex: none; border: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"]::after { left: 21px; }
+  .apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .apps button { border: 0; background: none; padding: 0; display: flex; flex-direction: column;
+                 align-items: center; gap: 6px; font-size: 12px; }
+  .apps .tile { width: 52px; height: 52px; border-radius: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 24px; font-weight: 600; }
+  .stat span { font-size: 13px; color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--tint); margin-top: 6px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .bar i.f { background: var(--flag); }
+  .code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 34px; font-weight: 600;
+          letter-spacing: 0.18em; text-align: center; padding: 18px 0; background: var(--surface);
+          border: 1px dashed #B9B9B3; border-radius: 14px; user-select: none; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px;
+           background: var(--flag-tint); color: var(--flag); }
+</style>
+</head>
+<body>
+
+<h2 class="row">Setup (at install)</h2>
+<p class="row">Choices are made when motivation is highest. Tightening applies at once; loosening waits 72 h and must be confirmed again. Every change is logged.</p>
+<div class="rowwrap">
+
+  <!-- 1. Goal -->
+  <figure>
+    <figcaption>Setup 1 · Goal<span>Shown back to the user later, on the bypass prompt and when loosening a rule.</span></figcaption>
+    <div class="phone">
+      <div class="stack">
+        <div class="small muted">Step 1 of 3</div>
+        <div class="progress" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+      </div>
+      <div class="stack">
+        <h1>Why are you installing Watchdog?</h1>
+        <p>Watchdog shows you this goal when you are about to break your own rules.</p>
+      </div>
+      <div class="stack" style="gap: 8px">
+        <label for="goal" style="font-size: 14px; font-weight: 500">Your goal</label>
+        <textarea id="goal" class="field" rows="3">Stop picking up my phone without a reason, especially in the evening.</textarea>
+      </div>
+      <div class="stack">
+        <div class="small muted">Or start from one of these</div>
+        <div class="chips">
+          <button class="chip">Fewer automatic checks</button>
+          <button class="chip">Less scrolling at night</button>
+          <button class="chip">Focus while studying</button>
+          <button class="chip">Be present with people</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="note">What you choose now is protected. Tightening a rule later applies at once. Loosening one waits 72 hours, then asks you again.</div>
+      <button class="primary">Continue</button>
+    </div>
+  </figure>
+
+  <!-- 2. Apps -->
+  <figure>
+    <figcaption>Setup 2 · How each app opens<span>Direct = allowlist, opens without the launcher. Flagged = more friction (longer code, earlier prompt).</span></figcaption>
+    <div class="phone">
+      <div class="stack">
+        <div class="small muted">Step 2 of 3</div>
+        <div class="progress" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></div>
+      </div>
+      <div class="stack">
+        <h1>How should each app open?</h1>
+        <p>Keep Direct for essentials only. Everything else goes through “What do you want to do?”.</p>
+      </div>
+      <div class="list">
+        <div class="item"><span class="tile">P</span><span class="name">Phone</span><span class="seg"><button class="on-d" aria-pressed="true">Direct</button><button>Normal</button><button>Flagged</button></span></div>
+        <div class="item"><span class="tile">M</span><span class="name">Messages</span><span class="seg"><button class="on-d" aria-pressed="true">Direct</button><button>Normal</button><button>Flagged</button></span></div>
+        <div class="item"><span class="tile">W</span><span class="name">WhatsApp</span><span class="seg"><button>Direct</button><button class="on-n" aria-pressed="true">Normal</button><button>Flagged</button></span></div>
+        <div class="item"><span class="tile">G</span><span class="name">Gmail</span><span class="seg"><button>Direct</button><button class="on-n" aria-pressed="true">Normal</button><button>Flagged</button></span></div>
+        <div class="item"><span class="tile">I</span><span class="name">Instagram</span><span class="seg"><button>Direct</button><button>Normal</button><button class="on-f" aria-pressed="true">Flagged</button></span></div>
+        <div class="item"><span class="tile">Y</span><span class="name">YouTube</span><span class="seg"><button>Direct</button><button>Normal</button><button class="on-f" aria-pressed="true">Flagged</button></span></div>
+      </div>
+      <button class="link">Show all apps</button>
+      <div class="spacer"></div>
+      <button class="primary">Continue</button>
+    </div>
+  </figure>
+
+  <!-- 3. Notifications -->
+  <figure>
+    <figcaption>Setup 3 · Notifications<span>Allowlisted apps notify in real time; the rest are held and delivered in batches.</span></figcaption>
+    <div class="phone">
+      <div class="stack">
+        <div class="small muted">Step 3 of 3</div>
+        <div class="progress" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+      </div>
+      <div class="stack">
+        <h1>Which apps can interrupt you?</h1>
+        <p>The others wait and arrive together at the times below.</p>
+      </div>
+      <div class="list">
+        <div class="item"><span class="tile">P</span><span class="name">Phone</span><button class="switch" role="switch" aria-checked="true" aria-label="Phone in real time"></button></div>
+        <div class="item"><span class="tile">M</span><span class="name">Messages</span><button class="switch" role="switch" aria-checked="true" aria-label="Messages in real time"></button></div>
+        <div class="item"><span class="tile">Ca</span><span class="name">Calendar</span><button class="switch" role="switch" aria-checked="true" aria-label="Calendar in real time"></button></div>
+        <div class="item"><span class="tile">W</span><span class="name">WhatsApp</span><button class="switch" role="switch" aria-checked="false" aria-label="WhatsApp in real time"></button></div>
+        <div class="item"><span class="tile">I</span><span class="name">Instagram</span><button class="switch" role="switch" aria-checked="false" aria-label="Instagram in real time"></button></div>
+      </div>
+      <div class="stack">
+        <div style="font-size: 14px; font-weight: 500">Deliver batches at</div>
+        <div class="chips">
+          <button class="chip on">12:00</button>
+          <button class="chip on">18:00</button>
+          <button class="chip on">21:00</button>
+          <button class="chip">+ Add time</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <button class="primary">Finish setup</button>
+    </div>
+  </figure>
+
+  <!-- 4. Loosening -->
+  <figure>
+    <figcaption>Loosening a rule · 72 h wait<span>Shown when a setting is made looser after setup. Confirmed again when the wait ends.</span></figcaption>
+    <div class="phone">
+      <div class="stack">
+        <div class="small muted">Change requested</div>
+        <h1>Instagram: Flagged → Normal</h1>
+        <p>This loosens a rule you set at install. It takes effect after 72 hours, and you will be asked to confirm it again then.</p>
+      </div>
+      <div class="card" style="align-items: center; text-align: center; gap: 6px">
+        <div class="small muted">Takes effect in</div>
+        <div style="font-size: 40px; font-weight: 600; letter-spacing: -0.01em">71 h 58 min</div>
+        <div class="small muted">Tightening a rule applies immediately.</div>
+      </div>
+      <div class="stack">
+        <div class="small muted">Your goal</div>
+        <div class="note" style="font-size: 15px">“Stop picking up my phone without a reason, especially in the evening.”</div>
+      </div>
+      <div class="spacer"></div>
+      <div class="stack">
+        <button class="primary">Cancel the change</button>
+        <button class="secondary">Keep it pending</button>
+      </div>
+    </div>
+  </figure>
+</div>
+
+<h2 class="row">Everyday use</h2>
+<p class="row">Unlocking the phone lands on the launcher. Apps opened another way meet the bypass prompt. Everything is logged on the device.</p>
+<div class="rowwrap">
+
+  <!-- 5. Launcher -->
+  <figure>
+    <figcaption>Launcher · “What do you want to do?”<span>The stated intention opens the matching app with a time box. Closing without one is logged as an empty check.</span></figcaption>
+    <div class="phone" style="padding-top: 56px">
+      <div class="stack" style="gap: 4px">
+        <div style="font-size: 56px; font-weight: 600; letter-spacing: -0.02em; line-height: 1">21:42</div>
+        <div class="muted" style="font-size: 15px">Sunday, 13 December</div>
+      </div>
+      <div class="stack">
+        <h1>What do you want to do?</h1>
+        <label for="intent" class="small muted">Say it in a few words</label>
+        <input id="intent" class="field" value="reply to Ana">
+      </div>
+      <div class="card">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span class="tile" style="background: var(--accent-tint); color: var(--accent)">W</span>
+          <div style="flex: 1"><div style="font-weight: 600">WhatsApp</div><div class="muted" style="font-size: 14px">Chat with Ana</div></div>
+        </div>
+        <div class="stack" style="gap: 8px">
+          <div class="small muted">Time box</div>
+          <div class="chips" style="flex-wrap: nowrap">
+            <button class="chip on" style="flex: 1">3 min</button>
+            <button class="chip" style="flex: 1">5 min</button>
+            <button class="chip" style="flex: 1">10 min</button>
+          </div>
+        </div>
+        <button class="primary" style="min-height: 48px">Open for 3 min</button>
+      </div>
+      <button class="link">Nothing, just checking</button>
+      <div class="spacer"></div>
+      <div class="stack">
+        <div class="small muted">Open directly</div>
+        <div class="apps">
+          <button><span class="tile">P</span>Phone</button>
+          <button><span class="tile">M</span>Messages</button>
+          <button><span class="tile">Ma</span>Maps</button>
+          <button><span class="tile">C</span>Camera</button>
+        </div>
+      </div>
+      <div class="small muted" style="text-align: center; border-top: 1px solid var(--line); padding-top: 14px">Today: 23 pick-ups · 1 h 12 min</div>
+    </div>
+  </figure>
+
+  <!-- 6. Time box ends -->
+  <figure>
+    <figcaption>Time box ends<span>Full-screen overlay over the app. Continuous scrolling can bring it earlier (later phase).</span></figcaption>
+    <div class="phone" style="justify-content: center; gap: 28px">
+      <div class="stack" style="align-items: center; text-align: center; gap: 14px">
+        <svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0F6B5F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2.5M9 2h6"></path></svg>
+        <h1>Your 3 minutes are up</h1>
+        <p>You opened WhatsApp to “reply to Ana”.</p>
+      </div>
+      <div class="card" style="align-items: center; text-align: center; gap: 4px">
+        <div class="small muted">The phone locks in</div>
+        <div style="font-size: 44px; font-weight: 600">10 s</div>
+      </div>
+      <div class="stack">
+        <button class="primary">Lock now</button>
+        <button class="secondary">State a new intention</button>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 7. Bypass -->
+  <figure>
+    <figcaption>Bypass prompt<span>The app was opened without the launcher (notification, link). Typing a new code each time is the deliberate action in mode 1.</span></figcaption>
+    <div class="phone">
+      <div class="stack">
+        <span class="badge" style="align-self: flex-start">Flagged app</span>
+        <h1>Instagram opened from a notification</h1>
+        <p>You didn’t choose this. Type the code to continue.</p>
+      </div>
+      <div class="code" aria-label="Code: K 7 4 Q 9 M">K74Q9M</div>
+      <div class="stack" style="gap: 8px">
+        <label for="code" style="font-size: 14px; font-weight: 500">Code</label>
+        <input id="code" class="field" value="K74" style="font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.18em; font-size: 20px">
+        <div class="small muted">A new code every time. Flagged apps get a longer one.</div>
+      </div>
+      <div class="note">Your goal: “Stop picking up my phone without a reason, especially in the evening.”</div>
+      <div class="spacer"></div>
+      <div class="stack">
+        <button class="secondary" disabled style="color: var(--muted)">Continue to Instagram</button>
+        <button class="primary">Back to the launcher</button>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 8. Today -->
+  <figure>
+    <figcaption>Today · usage<span>Built from the phase 1 monitoring (pick-ups, opens, screen time, switches). Example numbers.</span></figcaption>
+    <div class="phone" style="gap: 18px">
+      <div class="stack" style="gap: 4px">
+        <div class="small muted">Sunday, 13 December</div>
+        <h1>Today</h1>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>23</b><span>Pick-ups</span></div>
+        <div class="stat"><b>2 h 05</b><span>Screen time</span></div>
+        <div class="stat"><b>41</b><span>App opens</span></div>
+        <div class="stat"><b>6</b><span>Empty checks</span></div>
+        <div class="stat"><b>1.8</b><span>Switches / session</span></div>
+        <div class="stat"><b>4 · 1</b><span>Bypass prompts · continued</span></div>
+      </div>
+      <div class="list">
+        <div class="item" style="display: block"><div style="display: flex; justify-content: space-between; font-size: 15px"><span>WhatsApp</span><span class="muted">38 min · 12×</span></div><div class="bar"><i style="width: 70%"></i></div></div>
+        <div class="item" style="display: block"><div style="display: flex; justify-content: space-between; font-size: 15px"><span>Instagram <span class="badge">Flagged</span></span><span class="muted">31 min · 5×</span></div><div class="bar"><i class="f" style="width: 57%"></i></div></div>
+        <div class="item" style="display: block"><div style="display: flex; justify-content: space-between; font-size: 15px"><span>Gmail</span><span class="muted">14 min · 7×</span></div><div class="bar"><i style="width: 26%"></i></div></div>
+        <div class="item" style="display: block"><div style="display: flex; justify-content: space-between; font-size: 15px"><span>Maps</span><span class="muted">9 min · 2×</span></div><div class="bar"><i style="width: 17%"></i></div></div>
+      </div>
+      <div class="spacer"></div>
+      <div class="small muted" style="text-align: center">Stored on this phone only.</div>
+    </div>
+  </figure>
+</div>
+
+</body>
+</html>
