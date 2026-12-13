@@ -9,7 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchdog.app.WatchdogApp
 import com.watchdog.app.data.Launch
-import com.watchdog.app.gate.ActiveTimebox
+import com.watchdog.app.gate.Timeboxes
 import com.watchdog.app.gate.Timebox
 import com.watchdog.app.metrics.Today
 import com.watchdog.app.monitor.UsageAccess
@@ -74,7 +74,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         selected = 0
     }
 
+    /** "Your time for X ended": shown once, after a closed app was tapped in Recents. */
+    var endedLabel by mutableStateOf<String?>(null)
+
+    /** Bumped on every reset so the screen can drop focus and close the keyboard. */
+    var resets by mutableIntStateOf(0)
+        private set
+
     fun reset() {
+        resets++
         intention = ""
         matches = emptyList()
         timebox = TIMEBOX_OPTIONS.first()
@@ -89,7 +97,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             suggestedPackage = matches.first().packageName, packageName = m.packageName, timeboxMinutes = timebox,
         )
         viewModelScope.launch { db.launchDao().insert(launch) }
-        ActiveTimebox.start(getApplication(), Timebox(m.packageName, intention.trim(), timebox, now + timebox * 60_000L))
+        Timeboxes.put(getApplication(), Timebox(m.packageName, intention.trim(), timebox, now + timebox * 60_000L))
         return m.packageName
     }
 

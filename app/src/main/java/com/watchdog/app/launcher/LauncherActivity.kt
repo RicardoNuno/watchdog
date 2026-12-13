@@ -1,5 +1,6 @@
 package com.watchdog.app.launcher
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        showEnded(intent)
         setContent {
             WatchdogTheme {
                 BackHandler { vm.reset() } // a home screen has nothing behind it
@@ -39,11 +41,18 @@ class LauncherActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         vm.reset()
+        showEnded(intent)
+    }
+
+    private fun showEnded(intent: Intent) {
+        val pkg = intent.getStringExtra(EXTRA_ENDED) ?: return
+        vm.endedLabel = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
     }
 
     override fun onStop() {
         super.onStop()
         vm.reset()
+        vm.endedLabel = null
     }
 
     private fun openWatchdog(where: String) =
@@ -52,5 +61,13 @@ class LauncherActivity : ComponentActivity() {
     private fun open(pkg: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    companion object {
+        private const val EXTRA_ENDED = "ended"
+
+        /** The launcher, saying the time for [pkg] ended. */
+        fun endedIntent(context: Context, pkg: String): Intent =
+            Intent(context, LauncherActivity::class.java).putExtra(EXTRA_ENDED, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

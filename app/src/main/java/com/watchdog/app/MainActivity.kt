@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.watchdog.app.monitor.UsageAccess
+import com.watchdog.app.setup.Permissions
 import com.watchdog.app.rules.PendingScreen
 import com.watchdog.app.setup.AppsScreen
 import com.watchdog.app.setup.GoalScreen
@@ -26,14 +26,14 @@ import com.watchdog.app.setup.PermissionsScreen
 import com.watchdog.app.setup.SettingsScreen
 import com.watchdog.app.setup.RulesViewModel
 import com.watchdog.app.setup.Screen
-import com.watchdog.app.ui.MonitorScreen
-import com.watchdog.app.ui.MonitorViewModel
+import com.watchdog.app.today.TodayScreen
+import com.watchdog.app.today.TodayViewModel
 import com.watchdog.app.ui.theme.Wd
 import com.watchdog.app.ui.theme.WatchdogTheme
 
 class MainActivity : ComponentActivity() {
     private val rules: RulesViewModel by viewModels()
-    private val monitor: MonitorViewModel by viewModels()
+    private val today: TodayViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,18 +97,12 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Home() {
-        val state by monitor.state.collectAsStateWithLifecycle()
+        val state by today.state.collectAsStateWithLifecycle()
         LifecycleResumeEffect(Unit) {
-            monitor.refresh()
+            today.refresh()
             onPauseOrDispose {}
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            MonitorScreen(
-                state = state,
-                onGrantAccess = { startActivity(UsageAccess.settingsIntent()) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        TodayScreen(state, onGrantAccess = { Permissions.openUsageAccess(this) })
     }
 
     companion object {

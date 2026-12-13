@@ -2,41 +2,36 @@ package com.watchdog.app.gate
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
 class GateTest {
-    private fun gate() = Gate().apply { direct = setOf("phone"); flagged = setOf("insta") }
-    private val box = Timebox("chat", "reply to Ana", 3, endsAt = 1_000)
+    private val gate = Gate().apply { direct = setOf("phone"); flagged = setOf("insta") }
+    private val chat = Timebox("chat", "reply to Ana", 3, endsAt = 1_000)
 
-    @Test fun `direct apps open`() = assertEquals(Decision.Allow, gate().onApp("phone", null, 0))
+    @Test fun `direct apps open`() = assertEquals(Decision.Allow, gate.onApp("phone", null, 0))
 
-    @Test fun `time box app opens until it ends`() {
-        val g = gate()
-        assertEquals(Decision.AllowUntil(1_000), g.onApp("chat", box, 500))
-        assertEquals(Decision.Prompt("chat", false), g.onApp("chat", box, 1_000))
+    @Test fun `an app with time left opens, also from Recents`() =
+        assertEquals(Decision.AllowUntil(1_000), gate.onApp("chat", chat, 500))
+
+    @Test fun `an app whose time ended goes back to the launcher without a code`() {
+        assertEquals(Decision.Ended("chat"), gate.onApp("chat", chat, 1_000))
+        assertEquals(Decision.Ended("chat"), gate.onApp("chat", chat.copy(closed = true), 5_000))
     }
 
-    @Test fun `other apps get the prompt, flagged ones marked`() {
-        assertEquals(Decision.Prompt("feed", false), gate().onApp("feed", box, 0))
-        assertEquals(Decision.Prompt("insta", true), gate().onApp("insta", null, 0))
+    @Test fun `apps without time get the prompt, flagged ones marked`() {
+        assertEquals(Decision.Prompt("feed", false), gate.onApp("feed", null, 0))
+        assertEquals(Decision.Prompt("insta", true), gate.onApp("insta", null, 0))
     }
 
-    @Test fun `a pass lasts until the user leaves the app`() {
-        val g = gate()
-        g.grant("insta")
-        assertEquals(Decision.Allow, g.onApp("insta", null, 0))
-        assertEquals(Decision.Allow, g.onApp("insta", null, 10))
-        g.onApp("phone", null, 20)
-        assertEquals(Decision.Prompt("insta", true), g.onApp("insta", null, 30))
-    }
-
-    @Test fun `going home ends the pass`() {
-        val g = gate()
-        g.grant("insta")
-        g.onHome()
-        assertTrue(g.onApp("insta", null, 0) is Decision.Prompt)
+    @Test fun `due lists ended boxes once and the next end`() {
+        val maps = Timebox("maps", "", 10, endsAt = 3_000)
+        val (ended, next) = Gate.due(listOf(chat, maps, chat.copy(packageName = "old", closed = true)), now = 1_500)
+        assertEquals(listOf("chat"), ended.map { it.packageName })
+        assertEquals(3_000L, next)
+        assertNull(Gate.due(listOf(chat.copy(closed = true)), 0).second)
     }
 
     @Test fun `codes are longer for flagged apps and compare loosely`() {

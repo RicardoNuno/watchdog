@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.watchdog.app.ui.components.Card
 import com.watchdog.app.ui.components.H1
 import com.watchdog.app.ui.components.LinkButton
+import com.watchdog.app.ui.components.Note
 import com.watchdog.app.ui.components.PrimaryButton
 import com.watchdog.app.ui.components.Small
 import com.watchdog.app.ui.components.Stack
@@ -65,7 +67,13 @@ import java.time.format.FormatStyle
 @Composable
 fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onStats: () -> Unit, onSettings: () -> Unit) {
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val typing = WindowInsets.isImeVisible
+    // Home, Back or leaving the launcher: start clean, keyboard closed.
+    LaunchedEffect(vm.resets) {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
 
     Column(
         Modifier.fillMaxSize().background(Wd.ground).systemBarsPadding().imePadding()
@@ -74,6 +82,7 @@ fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onStats: () 
     ) {
         if (!typing) Clock()
         Stack {
+            vm.endedLabel?.let { Note("Your time for $it ended.") }
             H1("What do you want to do?")
             Small("Say it in a few words")
             WdField(

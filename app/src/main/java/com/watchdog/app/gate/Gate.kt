@@ -1,43 +1,48 @@
 package com.watchdog.app.gate
 
-data class Timebox(val packageName: String, val intention: String, val minutes: Int, val endsAt: Long)
+/**
+ * Time given to an app. Every app opened through the launcher or the bypass prompt has one, and
+ * keeps it while minimised. [closed]: its time ended and it was dealt with (time-up shown, or the
+ * app was closed in the background).
+ */
+data class Timebox(
+    val packageName: String,
+    val intention: String,
+    val minutes: Int,
+    val endsAt: Long,
+    val closed: Boolean = false,
+)
 
 sealed interface Decision {
     data object Allow : Decision
-    /** Allowed until the time box ends. */
+    /** Has time left: open, no prompt. */
     data class AllowUntil(val endsAt: Long) : Decision
+    /** Its time ended while it was minimised: back to the launcher, no code. */
+    data class Ended(val packageName: String) : Decision
     /** Opened without the launcher: show the bypass prompt. */
     data class Prompt(val packageName: String, val flagged: Boolean) : Decision
 }
 
 /**
  * Decides what happens when an app comes to the front. Pure, so the rules are testable:
- * Direct apps open; the app of a running time box opens until it ends; an app the user typed
- * the code for stays open until they leave it; everything else gets the bypass prompt.
+ * Direct apps open; an app with time left opens (also from Recents); an app whose time ended goes
+ * back to the launcher; anything else gets the bypass prompt.
  */
 class Gate {
     var direct: Set<String> = emptySet()
     var flagged: Set<String> = emptySet()
 
-    /** App the user typed the code for. Valid until another app or the home screen comes up. */
-    var pass: String? = null
-        private set
-
-    fun onApp(pkg: String, timebox: Timebox?, now: Long): Decision {
-        if (pass != pkg) pass = null
-        return when {
-            pkg in direct -> Decision.Allow
-            pass == pkg -> Decision.Allow
-            timebox != null && timebox.packageName == pkg && now < timebox.endsAt -> Decision.AllowUntil(timebox.endsAt)
-            else -> Decision.Prompt(pkg, pkg in flagged)
-        }
+    fun onApp(pkg: String, box: Timebox?, now: Long): Decision = when {
+        pkg in direct -> Decision.Allow
+        box != null && now < box.endsAt -> Decision.AllowUntil(box.endsAt)
+        box != null -> Decision.Ended(pkg)
+        else -> Decision.Prompt(pkg, pkg in flagged)
     }
 
-    fun onHome() { pass = null }
-
-    fun grant(pkg: String) { pass = pkg }
-
     companion object {
+        /** Time given by the bypass prompt, the same as the launcher's shortest time box. */
+        const val BYPASS_MINUTES = 3
+
         /** No 0/O, 1/I/L: easy to read, hard to mistype. */
         private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
@@ -48,5 +53,11 @@ class Gate {
 
         /** Case and spaces don't matter. */
         fun matches(code: String, typed: String) = typed.filterNot { it.isWhitespace() }.equals(code, ignoreCase = true)
+
+        /** Boxes whose time ended at [now] and still need handling, and when the next one ends. */
+        fun due(boxes: Collection<Timebox>, now: Long): Pair<List<Timebox>, Long?> {
+            val open = boxes.filter { !it.closed }
+            return open.filter { it.endsAt <= now } to open.filter { it.endsAt > now }.minOfOrNull { it.endsAt }
+        }
     }
 }

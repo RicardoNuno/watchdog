@@ -60,7 +60,7 @@ class TimeUpActivity : ComponentActivity() {
                     onLock = { lock(pkg) },
                     onNewIntention = {
                         WatchdogAccessibilityService.instance?.log("NEW_INTENTION", pkg, intention)
-                        ActiveTimebox.clear(this)
+                        Timeboxes.remove(this, pkg)
                         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         finish()
                     },

@@ -4,10 +4,12 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
+import androidx.room.Query
 
 /**
  * One intervention and how the user answered it.
- * kind: BYPASS_SHOWN, BYPASS_CONTINUED, BYPASS_BACK, TIMEBOX_ENDED, LOCKED, NEW_INTENTION, SCREEN_OFF_HOME.
+ * kind: BYPASS_SHOWN, BYPASS_CONTINUED, BYPASS_BACK, TIMEBOX_ENDED, LOCKED, NEW_INTENTION, SCREEN_OFF_HOME,
+ * CLOSED (time ended while minimised), ENDED_REOPENED (a closed app tapped in Recents).
  */
 @Entity(tableName = "intervention")
 data class Intervention(
@@ -22,4 +24,7 @@ data class Intervention(
 interface InterventionDao {
     @Insert
     suspend fun insert(i: Intervention)
+
+    @Query("SELECT COUNT(*) FROM intervention WHERE kind = :kind AND timestamp >= :since")
+    suspend fun countSince(kind: String, since: Long): Int
 }
