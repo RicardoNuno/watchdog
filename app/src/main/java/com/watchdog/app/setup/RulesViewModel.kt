@@ -27,7 +27,10 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data object Loading : Screen
     data class Setup(val step: Int) : Screen
+    /** Today's stats. */
     data object Home : Screen
+    data object Settings : Screen
+    data object EditPermissions : Screen
     data object EditApps : Screen
     data object EditNotifications : Screen
     data class Pending(val ids: List<Long>) : Screen
@@ -43,6 +46,9 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf<Screen>(Screen.Loading)
         private set
 
+    /** Where to land once setup is known to be done (stats or settings, from the launcher). */
+    private var destination: Screen = Screen.Home
+
     // Draft
     var goal by mutableStateOf("")
     val apps = mutableStateListOf<AppInfo>()
@@ -52,6 +58,7 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     var showAllApps by mutableStateOf(false)
 
     val profile: StateFlow<Profile?> = repo.profile.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val appRules: StateFlow<List<AppRule>> = repo.appRules.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val pending: StateFlow<List<RuleChange>> = repo.pending.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
@@ -61,8 +68,18 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
                 loadDefaults()
                 screen = Screen.Setup(1)
             } else {
-                screen = Screen.Home
+                if (destination == Screen.Settings) ensureAppsLoaded()
+                screen = destination
             }
+        }
+    }
+
+    /** Called by the launcher's two buttons. Ignored during setup. */
+    fun show(target: Screen) {
+        destination = target
+        if (screen !is Screen.Loading && screen !is Screen.Setup) {
+            if (target == Screen.Settings) ensureAppsLoaded()
+            screen = target
         }
     }
 
@@ -134,7 +151,7 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     /** @return false when there is nowhere to go back to. */
     fun back(): Boolean = when (val s = screen) {
         is Screen.Setup -> if (s.step > 1) { screen = Screen.Setup(s.step - 1); true } else false
-        Screen.EditApps, Screen.EditNotifications, is Screen.Pending -> { screen = Screen.Home; true }
+        Screen.EditApps, Screen.EditNotifications, Screen.EditPermissions, is Screen.Pending -> { screen = Screen.Settings; true }
         else -> false
     }
 
@@ -147,6 +164,8 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openPending(ids: List<Long>) { screen = Screen.Pending(ids) }
+
+    fun editPermissions() { screen = Screen.EditPermissions }
 
     /** Saves the edit screens' draft as change requests. */
     fun save() {
@@ -162,16 +181,16 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             val ids = repo.request(edits)
-            screen = if (ids.isEmpty()) Screen.Home else Screen.Pending(ids)
+            screen = if (ids.isEmpty()) Screen.Settings else Screen.Pending(ids)
         }
     }
 
     fun cancelPending(ids: List<Long>) {
-        viewModelScope.launch { repo.cancel(ids); screen = Screen.Home }
+        viewModelScope.launch { repo.cancel(ids); screen = Screen.Settings }
     }
 
     fun applyPending(ids: List<Long>) {
-        viewModelScope.launch { ids.forEach { repo.confirm(it) }; screen = Screen.Home }
+        viewModelScope.launch { ids.forEach { repo.confirm(it) }; screen = Screen.Settings }
     }
 
     fun toggleBatchTime(minutes: Int) {

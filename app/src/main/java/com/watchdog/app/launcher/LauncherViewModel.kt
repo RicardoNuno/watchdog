@@ -35,7 +35,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var today by mutableStateOf<TodayLine?>(null)
         private set
-    var setupDone by mutableStateOf(true)
+    /** null until known. */
+    var setupDone by mutableStateOf<Boolean?>(null)
         private set
 
     private var candidates: List<Candidate> = emptyList()
@@ -44,8 +45,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         viewModelScope.launch {
             val profile = db.rulesDao().profileNow()
-            setupDone = profile?.setupDoneAt != null
-            if (!setupDone) return@launch
+            val done = profile?.setupDoneAt != null
+            setupDone = done
+            if (!done) return@launch
             withContext(Dispatchers.Default) {
                 val since = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
                 val opens = db.rulesDao().resumeCounts(since).associate { it.packageName to it.opens }

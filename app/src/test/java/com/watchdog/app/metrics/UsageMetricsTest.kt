@@ -109,4 +109,28 @@ class UsageMetricsTest {
         assertEquals(3_000, m.appTimeMs)
         assertEquals(4_000, m.screenOnMs)
     }
+
+    @Test
+    fun `a session left open by a shutdown without screen off ends at its last event`() {
+        val m = UsageMetrics.compute(
+            listOf(
+                on(0), resume(1_000, "chat"), pause(2_000, "chat"),
+                // phone died here; nothing until it starts again
+                Event(100_000, EventType.DEVICE_STARTUP), on(100_000), off(101_000),
+            ),
+            from = 0, end = 200_000, excluded = excluded,
+        )
+        assertEquals(3_000, m.screenOnMs)
+        assertEquals(1_000, m.appTimeMs)
+        assertEquals(2, m.pickups)
+    }
+
+    @Test
+    fun `a second screen on without screen off closes the first session at its last event`() {
+        val m = UsageMetrics.compute(
+            listOf(on(0), resume(1_000, "chat"), pause(2_000, "chat"), on(50_000), off(51_000)),
+            from = 0, end = 60_000, excluded = excluded,
+        )
+        assertEquals(3_000, m.screenOnMs)
+    }
 }

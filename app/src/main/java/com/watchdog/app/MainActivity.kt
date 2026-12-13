@@ -1,5 +1,6 @@
 package com.watchdog.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -22,7 +23,7 @@ import com.watchdog.app.setup.AppsScreen
 import com.watchdog.app.setup.GoalScreen
 import com.watchdog.app.setup.NotificationsScreen
 import com.watchdog.app.setup.PermissionsScreen
-import com.watchdog.app.setup.RulesLinks
+import com.watchdog.app.setup.SettingsScreen
 import com.watchdog.app.setup.RulesViewModel
 import com.watchdog.app.setup.Screen
 import com.watchdog.app.ui.MonitorScreen
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        route(intent)
         setContent {
             WatchdogTheme {
                 Box(Modifier.fillMaxSize().background(Wd.ground)) { Content() }
@@ -44,12 +46,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        route(intent)
+    }
+
+    private fun route(intent: Intent) {
+        when (intent.getStringExtra(EXTRA_OPEN)) {
+            OPEN_SETTINGS -> rules.show(Screen.Settings)
+            OPEN_STATS -> rules.show(Screen.Home)
+        }
+    }
+
     @Composable
     private fun Content() {
         val screen = rules.screen
-        BackHandler(enabled = screen !is Screen.Home && screen !is Screen.Loading && !(screen is Screen.Setup && screen.step == 1)) {
-            rules.back()
-        }
+        // Back walks up to Settings or stats, then leaves for the launcher.
+        BackHandler { if (!rules.back()) finish() }
         when (screen) {
             Screen.Loading -> Unit
             is Screen.Setup -> when (screen.step) {
@@ -60,6 +73,12 @@ class MainActivity : ComponentActivity() {
             }
             Screen.EditApps -> AppsScreen(rules, editing = true)
             Screen.EditNotifications -> NotificationsScreen(rules, editing = true)
+            Screen.EditPermissions -> PermissionsScreen(rules, editing = true)
+            Screen.Settings -> {
+                val pending by rules.pending.collectAsStateWithLifecycle()
+                val profile by rules.profile.collectAsStateWithLifecycle()
+                SettingsScreen(rules, pending, profile)
+            }
             is Screen.Pending -> {
                 val pending by rules.pending.collectAsStateWithLifecycle()
                 val profile by rules.profile.collectAsStateWithLifecycle()
@@ -79,18 +98,22 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Home() {
         val state by monitor.state.collectAsStateWithLifecycle()
-        val pending by rules.pending.collectAsStateWithLifecycle()
         LifecycleResumeEffect(Unit) {
             monitor.refresh()
             onPauseOrDispose {}
         }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            RulesLinks(rules, pending)
             MonitorScreen(
                 state = state,
                 onGrantAccess = { startActivity(UsageAccess.settingsIntent()) },
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN = "open"
+        const val OPEN_STATS = "stats"
+        const val OPEN_SETTINGS = "settings"
     }
 }

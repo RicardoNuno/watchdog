@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import com.watchdog.app.MainActivity
 import com.watchdog.app.ui.theme.WatchdogTheme
 
@@ -20,7 +21,11 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             WatchdogTheme {
                 BackHandler { vm.reset() } // a home screen has nothing behind it
-                LauncherScreen(vm, onOpen = ::open)
+                // Setup must be finished before the launcher can do anything.
+                LaunchedEffect(vm.setupDone) {
+                    if (vm.setupDone == false) startActivity(Intent(this@LauncherActivity, MainActivity::class.java))
+                }
+                LauncherScreen(vm, onOpen = ::open, onStats = { openWatchdog(MainActivity.OPEN_STATS) }, onSettings = { openWatchdog(MainActivity.OPEN_SETTINGS) })
             }
         }
     }
@@ -28,11 +33,6 @@ class LauncherActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refresh()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (!vm.setupDone) startActivity(Intent(this, MainActivity::class.java))
     }
 
     /** Home pressed while already home: start over. */
@@ -45,6 +45,9 @@ class LauncherActivity : ComponentActivity() {
         super.onStop()
         vm.reset()
     }
+
+    private fun openWatchdog(where: String) =
+        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, where))
 
     private fun open(pkg: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return

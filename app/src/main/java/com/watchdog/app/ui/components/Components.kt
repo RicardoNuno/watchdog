@@ -198,7 +198,7 @@ fun Card(modifier: Modifier = Modifier, horizontalAlignment: Alignment.Horizonta
 
 /** `.list` with `.item` rows separated by lines. */
 @Composable
-fun <T> ListCard(items: List<T>, key: (T) -> Any, row: @Composable RowScope.(T) -> Unit) {
+fun <T> ListCard(items: List<T>, key: (T) -> Any, onClick: ((T) -> Unit)? = null, row: @Composable RowScope.(T) -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Wd.surface)
             .border(1.dp, Wd.line, RoundedCornerShape(16.dp)),
@@ -207,7 +207,9 @@ fun <T> ListCard(items: List<T>, key: (T) -> Any, row: @Composable RowScope.(T) 
             androidx.compose.runtime.key(key(item)) {
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Wd.line))
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth()
+                        .then(if (onClick != null) Modifier.clickable(role = Role.Button) { onClick(item) } else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) { row(item) }

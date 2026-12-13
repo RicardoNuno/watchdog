@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +38,7 @@ import com.watchdog.app.ui.components.Segmented
 import com.watchdog.app.ui.components.Small
 import com.watchdog.app.ui.components.Stack
 import com.watchdog.app.ui.components.StepProgress
-import com.watchdog.app.ui.components.Tile
+import com.watchdog.app.ui.components.AppIcon
 import com.watchdog.app.ui.components.WdChip
 import com.watchdog.app.ui.components.WdField
 import com.watchdog.app.ui.components.WdScreen
@@ -93,7 +94,7 @@ fun AppsScreen(vm: RulesViewModel, editing: Boolean) {
             Body("Keep Direct for essentials only. Everything else goes through “What do you want to do?”.")
         }
         ListCard(vm.visibleApps(), key = { it.packageName }) { app ->
-            Tile(app.label)
+            AppIcon(app.packageName, app.label)
             ItemName(app.label, Modifier.weight(1f))
             Segmented(
                 options = modeOptions,
@@ -121,7 +122,7 @@ fun NotificationsScreen(vm: RulesViewModel, editing: Boolean) {
             Body("The others wait and arrive together at the times below.")
         }
         ListCard(vm.visibleApps(), key = { it.packageName }) { app ->
-            Tile(app.label)
+            AppIcon(app.packageName, app.label)
             ItemName(app.label, Modifier.weight(1f))
             WdSwitch(
                 checked = vm.realtime[app.packageName] ?: false,
@@ -146,30 +147,58 @@ fun NotificationsScreen(vm: RulesViewModel, editing: Boolean) {
     }
 }
 
-/** Home until the launcher and Today screens exist: entry points to the rules. */
+/** Settings, reached from the launcher. Every rule change still goes through the 72 h check. */
 @Composable
-fun RulesLinks(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleChange>, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LinkButton("App rules", onClick = { vm.edit(Screen.EditApps) })
-            LinkButton("Notifications", onClick = { vm.edit(Screen.EditNotifications) })
+fun SettingsScreen(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleChange>, profile: com.watchdog.app.data.Profile?) {
+    val context = LocalContext.current
+    var permissionsOn by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        permissionsOn = Permissions.isDefaultHome(context) && Permissions.hasUsageAccess(context)
+        onPauseOrDispose {}
+    }
+    val rules by vm.appRules.collectAsStateWithLifecycle()
+    val direct = rules.count { it.mode == AppMode.DIRECT.name }
+    val flagged = rules.count { it.mode == AppMode.FLAGGED.name }
+    val realtime = rules.count { it.realtime }
+    val times = profile?.let { Strictness.decodeTimes(it.batchTimes) }.orEmpty()
+
+    val rows = buildList {
+        if (pending.isNotEmpty()) add(SettingsRow(
+            "Pending changes", "${pending.size} waiting for the 72 h to pass", highlight = true,
+        ) { vm.openPending(pending.map { it.id }) })
+        add(SettingsRow("How apps open", "$direct Direct · $flagged Flagged") { vm.edit(Screen.EditApps) })
+        add(SettingsRow(
+            "Notifications",
+            "$realtime in real time · batches at " + times.joinToString(", ") { Strictness.formatTime(it) }.ifEmpty { "no times" },
+        ) { vm.edit(Screen.EditNotifications) })
+        add(SettingsRow("Permissions", if (permissionsOn) "All on" else "Something needs turning on", highlight = !permissionsOn) { vm.editPermissions() })
+    }
+
+    WdScreen {
+        Stack {
+            Small("Watchdog")
+            H1("Settings")
         }
-        val context = LocalContext.current
-        if (!Permissions.isDefaultHome(context)) {
-            LinkButton("Make Watchdog your home screen", onClick = { Permissions.openHomeSettings(context) })
+        if (profile != null) Stack {
+            Small("Your goal")
+            Note("“${profile.goal}”", fontSize = 15)
         }
-        if (pending.isNotEmpty()) {
-            LinkButton(
-                "${pending.size} change${if (pending.size > 1) "s" else ""} pending",
-                onClick = { vm.ensureAppsLoaded(); vm.openPending(pending.map { it.id }) },
-            )
+        ListCard(rows, key = { it.title }, onClick = { it.onClick() }) { row ->
+            Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(row.title, style = Wd.itemName)
+                Text(row.detail, style = Wd.small.copy(color = if (row.highlight) Wd.flag else Wd.muted))
+            }
+            Text("›", fontSize = 22.sp, color = Wd.muted)
         }
+        Small("Tightening a rule applies at once. Loosening one waits 72 hours.")
     }
 }
 
+private class SettingsRow(val title: String, val detail: String, val highlight: Boolean = false, val onClick: () -> Unit)
+
 /** Setup 4 · Permissions. Each row turns into a check once Android reports it granted. */
 @Composable
-fun PermissionsScreen(vm: RulesViewModel) {
+fun PermissionsScreen(vm: RulesViewModel, editing: Boolean = false) {
     val context = LocalContext.current
     var home by remember { mutableStateOf(Permissions.isDefaultHome(context)) }
     var usage by remember { mutableStateOf(Permissions.hasUsageAccess(context)) }
@@ -186,11 +215,15 @@ fun PermissionsScreen(vm: RulesViewModel) {
 
     WdScreen(
         bottom = {
-            if (!(home && usage)) Small("Finish setup is available once both are on.", Modifier.align(Alignment.CenterHorizontally))
-            PrimaryButton("Finish setup", onClick = vm::next, enabled = home && usage)
+            if (editing) {
+                PrimaryButton("Done", onClick = { vm.back() })
+            } else {
+                if (!(home && usage)) Small("Finish setup is available once both are on.", Modifier.align(Alignment.CenterHorizontally))
+                PrimaryButton("Finish setup", onClick = vm::next, enabled = home && usage)
+            }
         },
     ) {
-        StepProgress(4, of = 4)
+        if (editing) Small("Permissions") else StepProgress(4, of = 4)
         Stack {
             H1("Let Watchdog do its job")
             Body("Android asks you to switch these on yourself. Nothing leaves this phone.")

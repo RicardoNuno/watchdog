@@ -46,6 +46,9 @@ object UsageMetrics {
         // Last package in front in this screen session; returning to it from another app is a new open.
         var lastPkg: String? = null
 
+        // Last event seen. A session left open by a crash or a dead battery ends here, not at the next event.
+        var lastT = Long.MIN_VALUE
+
         var sessionStart: Long? = null
         var sessionOpens = 0
         var sessions = 0
@@ -80,12 +83,13 @@ object UsageMetrics {
             val inWindow = t >= from
             when (e.type) {
                 EventType.SCREEN_ON -> {
-                    if (screenOnSince != null) endSession(t)
+                    if (screenOnSince != null) endSession(lastT)
                     if (inWindow) pickups++
                     screenOnSince = t
                     sessionStart = t
                 }
                 EventType.SCREEN_OFF, EventType.DEVICE_SHUTDOWN -> endSession(t)
+                EventType.DEVICE_STARTUP -> if (screenOnSince != null || fgPkg != null) endSession(lastT)
                 EventType.UNLOCK -> if (inWindow) unlocks++
                 EventType.APP_RESUMED -> {
                     if (fgPkg != null && (fgPkg != e.packageName || fgCls != e.className)) closeForeground(t)
@@ -105,6 +109,7 @@ object UsageMetrics {
                 EventType.APP_PAUSED, EventType.APP_STOPPED ->
                     if (fgPkg == e.packageName && fgCls == e.className) closeForeground(t)
             }
+            lastT = t
         }
         closeForeground(end)
         screenOnSince?.let { screenOnMs += overlap(it, end) }

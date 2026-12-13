@@ -1,7 +1,15 @@
 package com.watchdog.app.launcher
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +50,7 @@ import com.watchdog.app.ui.components.LinkButton
 import com.watchdog.app.ui.components.PrimaryButton
 import com.watchdog.app.ui.components.Small
 import com.watchdog.app.ui.components.Stack
-import com.watchdog.app.ui.components.Tile
+import com.watchdog.app.ui.components.AppIcon
 import com.watchdog.app.ui.components.WdChip
 import com.watchdog.app.ui.components.WdField
 import com.watchdog.app.ui.theme.Wd
@@ -55,7 +63,7 @@ import java.time.format.FormatStyle
 /** Launcher · "What do you want to do?" */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit) {
+fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onStats: () -> Unit, onSettings: () -> Unit) {
     val focus = LocalFocusManager.current
     val typing = WindowInsets.isImeVisible
 
@@ -79,7 +87,7 @@ fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit) {
         if (match != null) {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile(match.label, background = Wd.accentTint, foreground = Wd.accent)
+                    AppIcon(match.packageName, match.label, fallbackBackground = Wd.accentTint, fallbackForeground = Wd.accent)
                     Column(Modifier.weight(1f)) {
                         Text(match.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Wd.ink)
                         Text(vm.intention.trim().replaceFirstChar { it.uppercase() }, fontSize = 14.sp, color = Wd.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -124,7 +132,7 @@ fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit) {
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Tile(app.label, size = 52.dp)
+                                    AppIcon(app.packageName, app.label, size = 52.dp)
                                     Text(app.label, fontSize = 12.sp, color = Wd.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -133,16 +141,45 @@ fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit) {
                     }
                 }
             }
-            vm.today?.let { t ->
-                Column {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Wd.line))
-                    Text(
-                        "Today: ${t.pickups} pick-ups · ${formatDuration(t.screenOnMs)}",
-                        style = Wd.small, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                    )
+            // The way out to stats and settings.
+            Column {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Wd.line))
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp)) // balances the settings button so the text stays centred
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Open today's stats", onClick = onStats),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val t = vm.today
+                        Text(
+                            if (t == null) "Today’s stats" else "Today: ${t.pickups} pick-up${if (t.pickups == 1) "" else "s"} · ${formatDuration(t.screenOnMs)}",
+                            style = Wd.small, textAlign = TextAlign.Center,
+                        )
+                    }
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+                            .clickable(role = Role.Button, onClick = onSettings)
+                            .semantics { contentDescription = "Watchdog settings" },
+                        contentAlignment = Alignment.Center,
+                    ) { SettingsGlyph() }
                 }
             }
+        }
+    }
+}
+
+/** Three sliders, drawn in the muted text colour. */
+@Composable
+private fun SettingsGlyph() {
+    Canvas(Modifier.size(20.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val knob = 3.dp.toPx()
+        listOf(0.2f to 0.65f, 0.5f to 0.3f, 0.8f to 0.55f).forEach { (y, x) ->
+            val cy = size.height * y
+            drawLine(Wd.muted, Offset(0f, cy), Offset(size.width, cy), stroke, StrokeCap.Round)
+            drawCircle(Wd.ground, knob + stroke, Offset(size.width * x, cy))
+            drawCircle(Wd.muted, knob, Offset(size.width * x, cy), style = Stroke(stroke))
         }
     }
 }
