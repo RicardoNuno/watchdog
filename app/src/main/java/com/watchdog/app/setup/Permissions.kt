@@ -51,6 +51,18 @@ object Permissions {
         Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
     )
 
+    fun hasNotificationAccess(context: Context) = com.watchdog.app.notify.NotificationGate.isEnabled(context)
+
+    /** Watchdog's own page where the system has one (Android 11+), else the list. */
+    fun openNotificationAccess(context: Context) = startFirst(
+        context,
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+            com.watchdog.app.notify.NotificationGate.component(context).flattenToString(),
+        ),
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+    )
+
     private fun startFirst(context: Context, vararg intents: Intent) {
         for (i in intents) {
             try {

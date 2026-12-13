@@ -114,7 +114,10 @@ fun AppsScreen(vm: RulesViewModel, editing: Boolean) {
 fun NotificationsScreen(vm: RulesViewModel, editing: Boolean) {
     val context = LocalContext.current
     WdScreen(
-        bottom = { PrimaryButton(if (editing) "Save" else "Continue", onClick = if (editing) vm::save else vm::next) },
+        bottom = {
+            if (vm.batchTimes.isEmpty()) Small("Pick at least one batch time.", Modifier.align(Alignment.CenterHorizontally))
+            PrimaryButton(if (editing) "Save" else "Continue", onClick = if (editing) vm::save else vm::next, enabled = vm.batchTimes.isNotEmpty())
+        },
     ) {
         if (editing) Small("Notifications") else StepProgress(3, of = 4)
         Stack {
@@ -153,7 +156,7 @@ fun SettingsScreen(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleC
     val context = LocalContext.current
     var permissionsOn by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
-        permissionsOn = Permissions.isDefaultHome(context) && Permissions.hasUsageAccess(context) && Permissions.hasAccessibility(context)
+        permissionsOn = Permissions.isDefaultHome(context) && Permissions.hasUsageAccess(context) && Permissions.hasAccessibility(context) && Permissions.hasNotificationAccess(context)
         onPauseOrDispose {}
     }
     val rules by vm.appRules.collectAsStateWithLifecycle()
@@ -203,14 +206,16 @@ fun PermissionsScreen(vm: RulesViewModel, editing: Boolean = false) {
     var home by remember { mutableStateOf(Permissions.isDefaultHome(context)) }
     var usage by remember { mutableStateOf(Permissions.hasUsageAccess(context)) }
     var access by remember { mutableStateOf(Permissions.hasAccessibility(context)) }
+    var notif by remember { mutableStateOf(Permissions.hasNotificationAccess(context)) }
     // Re-check whenever the user comes back from Android settings.
     LifecycleResumeEffect(Unit) {
         home = Permissions.isDefaultHome(context)
         usage = Permissions.hasUsageAccess(context)
         access = Permissions.hasAccessibility(context)
+        notif = Permissions.hasNotificationAccess(context)
         onPauseOrDispose {}
     }
-    val allOn = home && usage && access
+    val allOn = home && usage && access && notif
     val homeRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         home = Permissions.isDefaultHome(context)
         if (!home) Permissions.openHomeSettings(context) // the dialog was skipped or refused
@@ -244,6 +249,9 @@ fun PermissionsScreen(vm: RulesViewModel, editing: Boolean = false) {
             PermissionRow(
                 "Accessibility", "Sees which app opens, to ask before apps you didn’t choose and end time boxes. Reads nothing on screen.", access,
             ) { Permissions.openAccessibility(context) },
+            PermissionRow(
+                "Notification access", "Holds notifications from batched apps until the next batch. Reads no message text.", notif,
+            ) { Permissions.openNotificationAccess(context) },
         )
         ListCard(rows, key = { it.title }) { row ->
             Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
