@@ -21,6 +21,7 @@ import com.watchdog.app.rules.PendingScreen
 import com.watchdog.app.setup.AppsScreen
 import com.watchdog.app.setup.GoalScreen
 import com.watchdog.app.setup.NotificationsScreen
+import com.watchdog.app.setup.PermissionsScreen
 import com.watchdog.app.setup.RulesLinks
 import com.watchdog.app.setup.RulesViewModel
 import com.watchdog.app.setup.Screen
@@ -54,7 +55,8 @@ class MainActivity : ComponentActivity() {
             is Screen.Setup -> when (screen.step) {
                 1 -> GoalScreen(rules)
                 2 -> AppsScreen(rules, editing = false)
-                else -> NotificationsScreen(rules, editing = false)
+                3 -> NotificationsScreen(rules, editing = false)
+                else -> PermissionsScreen(rules)
             }
             Screen.EditApps -> AppsScreen(rules, editing = true)
             Screen.EditNotifications -> NotificationsScreen(rules, editing = true)

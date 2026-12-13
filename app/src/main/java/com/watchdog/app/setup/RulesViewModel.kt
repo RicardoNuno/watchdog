@@ -116,7 +116,7 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun next() {
         val s = screen as? Screen.Setup ?: return
-        if (s.step < 3) {
+        if (s.step < SETUP_STEPS) {
             showAllApps = false
             screen = Screen.Setup(s.step + 1)
         } else {
@@ -184,6 +184,7 @@ class RulesViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val INITIAL_APPS = 6
+        const val SETUP_STEPS = 4
         val DEFAULT_BATCH_TIMES = listOf(12 * 60, 18 * 60, 21 * 60)
         val GOAL_SUGGESTIONS = listOf(
             "Fewer automatic checks",

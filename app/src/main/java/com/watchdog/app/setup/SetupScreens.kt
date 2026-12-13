@@ -6,7 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +55,7 @@ fun GoalScreen(vm: RulesViewModel) {
             }
         },
     ) {
-        StepProgress(1)
+        StepProgress(1, of = 4)
         Stack {
             H1("Why are you installing Watchdog?")
             Body("Watchdog shows you this goal when you are about to break your own rules.")
@@ -77,7 +87,7 @@ fun AppsScreen(vm: RulesViewModel, editing: Boolean) {
     WdScreen(
         bottom = { PrimaryButton(if (editing) "Save" else "Continue", onClick = if (editing) vm::save else vm::next) },
     ) {
-        if (editing) Small("App rules") else StepProgress(2)
+        if (editing) Small("App rules") else StepProgress(2, of = 4)
         Stack {
             H1("How should each app open?")
             Body("Keep Direct for essentials only. Everything else goes through “What do you want to do?”.")
@@ -103,9 +113,9 @@ fun AppsScreen(vm: RulesViewModel, editing: Boolean) {
 fun NotificationsScreen(vm: RulesViewModel, editing: Boolean) {
     val context = LocalContext.current
     WdScreen(
-        bottom = { PrimaryButton(if (editing) "Save" else "Finish setup", onClick = if (editing) vm::save else vm::next) },
+        bottom = { PrimaryButton(if (editing) "Save" else "Continue", onClick = if (editing) vm::save else vm::next) },
     ) {
-        if (editing) Small("Notifications") else StepProgress(3)
+        if (editing) Small("Notifications") else StepProgress(3, of = 4)
         Stack {
             H1("Which apps can interrupt you?")
             Body("The others wait and arrive together at the times below.")
@@ -145,11 +155,8 @@ fun RulesLinks(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleChang
             LinkButton("Notifications", onClick = { vm.edit(Screen.EditNotifications) })
         }
         val context = LocalContext.current
-        val roles = context.getSystemService(android.app.role.RoleManager::class.java)
-        if (roles != null && !roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
-            LinkButton("Make Watchdog your home screen", onClick = {
-                context.startActivity(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
-            })
+        if (!Permissions.isDefaultHome(context)) {
+            LinkButton("Make Watchdog your home screen", onClick = { Permissions.openHomeSettings(context) })
         }
         if (pending.isNotEmpty()) {
             LinkButton(
@@ -159,3 +166,58 @@ fun RulesLinks(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleChang
         }
     }
 }
+
+/** Setup 4 · Permissions. Each row turns into a check once Android reports it granted. */
+@Composable
+fun PermissionsScreen(vm: RulesViewModel) {
+    val context = LocalContext.current
+    var home by remember { mutableStateOf(Permissions.isDefaultHome(context)) }
+    var usage by remember { mutableStateOf(Permissions.hasUsageAccess(context)) }
+    // Re-check whenever the user comes back from Android settings.
+    LifecycleResumeEffect(Unit) {
+        home = Permissions.isDefaultHome(context)
+        usage = Permissions.hasUsageAccess(context)
+        onPauseOrDispose {}
+    }
+    val homeRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        home = Permissions.isDefaultHome(context)
+        if (!home) Permissions.openHomeSettings(context) // the dialog was skipped or refused
+    }
+
+    WdScreen(
+        bottom = {
+            if (!(home && usage)) Small("Finish setup is available once both are on.", Modifier.align(Alignment.CenterHorizontally))
+            PrimaryButton("Finish setup", onClick = vm::next, enabled = home && usage)
+        },
+    ) {
+        StepProgress(4, of = 4)
+        Stack {
+            H1("Let Watchdog do its job")
+            Body("Android asks you to switch these on yourself. Nothing leaves this phone.")
+        }
+        val rows = listOf(
+            PermissionRow(
+                "Home screen", "Unlocking lands on “What do you want to do?”.", home,
+            ) {
+                val request = Permissions.homeRoleRequest(context)
+                if (request != null) homeRequest.launch(request) else Permissions.openHomeSettings(context)
+            },
+            PermissionRow(
+                "Usage access", "Counts pick-ups, app opens and screen time.", usage,
+            ) { Permissions.openUsageAccess(context) },
+        )
+        ListCard(rows, key = { it.title }) { row ->
+            Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(row.title, style = Wd.itemName)
+                Text(row.why, style = Wd.small)
+            }
+            if (row.granted) {
+                Text("On", color = Wd.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp))
+            } else {
+                WdChip("Turn on", selected = false, onClick = row.onAllow)
+            }
+        }
+    }
+}
+
+private class PermissionRow(val title: String, val why: String, val granted: Boolean, val onAllow: () -> Unit)
