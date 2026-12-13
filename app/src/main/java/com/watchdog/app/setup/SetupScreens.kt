@@ -144,6 +144,13 @@ fun RulesLinks(vm: RulesViewModel, pending: List<com.watchdog.app.data.RuleChang
             LinkButton("App rules", onClick = { vm.edit(Screen.EditApps) })
             LinkButton("Notifications", onClick = { vm.edit(Screen.EditNotifications) })
         }
+        val context = LocalContext.current
+        val roles = context.getSystemService(android.app.role.RoleManager::class.java)
+        if (roles != null && !roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+            LinkButton("Make Watchdog your home screen", onClick = {
+                context.startActivity(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
+            })
+        }
         if (pending.isNotEmpty()) {
             LinkButton(
                 "${pending.size} change${if (pending.size > 1) "s" else ""} pending",

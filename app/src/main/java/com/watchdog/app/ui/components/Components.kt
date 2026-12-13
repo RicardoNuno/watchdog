@@ -268,6 +268,8 @@ fun WdField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     multiline: Boolean = false,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
     textStyle: TextStyle = TextStyle(fontSize = if (multiline) 16.sp else 17.sp, lineHeight = if (multiline) 23.sp else 22.sp, color = Wd.ink),
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -278,6 +280,8 @@ fun WdField(
         minLines = if (multiline) 3 else 1,
         textStyle = textStyle,
         cursorBrush = SolidColor(Wd.accent),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(
