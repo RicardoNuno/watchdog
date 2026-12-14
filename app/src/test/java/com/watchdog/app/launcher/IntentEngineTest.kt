@@ -1,6 +1,7 @@
 package com.watchdog.app.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,7 +19,21 @@ class IntentEngineTest {
 
     @Test fun `messaging intention picks the most used chat app`() = assertEquals("wa", best("reply to Ana"))
     @Test fun `naming the app wins over usage`() = assertEquals("sms", best("text Ana on messages"))
-    @Test fun `prefix of a name matches`() = assertEquals("yt", best("youtu"))
+    @Test fun `part of a name is not enough`() = assertTrue(IntentEngine.match("youtu", apps).none { it.packageName == "yt" })
+    @Test fun `a whole name matches and is marked named`() = assertTrue(IntentEngine.match("youtube", apps).first().named)
+
+    @Test fun `naming an app is not a purpose`() {
+        assertFalse(IntentEngine.hasPurpose("instagram", "Instagram"))
+        assertFalse(IntentEngine.hasPurpose("open Instagram", "Instagram"))
+        assertFalse(IntentEngine.hasPurpose("abrir o instagram", "Instagram"))
+        assertFalse(IntentEngine.hasPurpose("just check instagram", "Instagram"))
+    }
+
+    @Test fun `saying what for is a purpose`() {
+        assertTrue(IntentEngine.hasPurpose("instagram reply to Ana", "Instagram"))
+        assertTrue(IntentEngine.hasPurpose("youtube guitar lesson", "YouTube"))
+        assertTrue(IntentEngine.hasPurpose("google maps caminho para casa", "Google Maps"))
+    }
     @Test fun `calls`() = assertEquals("dialer", best("call mum"))
     @Test fun `portuguese`() = assertEquals("maps", best("caminho para casa"))
     @Test fun `email`() = assertEquals("gmail", best("check email"))

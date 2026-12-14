@@ -5,7 +5,8 @@ enum class Tag { CALL, SMS, CHAT, EMAIL, MAPS, CAMERA, PHOTOS, MUSIC, VIDEO, BRO
 
 data class Candidate(val packageName: String, val label: String, val tags: Set<Tag>, val recentOpens: Int)
 
-data class Match(val packageName: String, val label: String, val score: Int)
+/** [named]: the text names the app itself, so it also needs a purpose ([IntentEngine.hasPurpose]). */
+data class Match(val packageName: String, val label: String, val score: Int, val named: Boolean = false)
 
 /**
  * Rule-based intent engine: turns "reply to Ana" into ranked apps. Naming an app wins; otherwise
@@ -41,15 +42,31 @@ object IntentEngine {
         return apps.asSequence()
             .map { app ->
                 val labelWords = tokens(app.label).filter { it.length >= 3 }
-                val named = labelWords.isNotEmpty() && labelWords.any { lw -> words.any { it == lw || (it.length >= 4 && lw.startsWith(it)) } }
+                // Whole words only: typing part of a name ("youtu") is searching, not stating an intention.
+                val named = labelWords.isNotEmpty() && labelWords.any { it in words }
                 // Any fitting tag counts once, so usage decides between apps that both fit.
                 val fits = app.tags.any { it in wanted }
-                Match(app.packageName, app.label, (if (named) 100 else 0) + (if (fits) 10 else 0)) to app.recentOpens
+                Match(app.packageName, app.label, (if (named) 100 else 0) + (if (fits) 10 else 0), named) to app.recentOpens
             }
             .filter { it.first.score > 0 }
             .sortedWith(compareByDescending<Pair<Match, Int>> { it.first.score }.thenByDescending { it.second })
             .take(limit)
             .map { it.first }
             .toList()
+    }
+
+    /** Words that say nothing about what the user wants to do. English and Portuguese. */
+    private val filler = setOf(
+        "open", "go", "to", "the", "a", "an", "on", "in", "at", "app", "use", "check", "see", "look", "just", "quickly", "my",
+        "abrir", "abre", "ir", "usar", "ver", "o", "os", "as", "no", "na", "em", "de", "do", "da", "um", "uma", "e", "para", "pra", "só", "meu", "minha",
+    )
+
+    /**
+     * Whether the text says what the user wants to do in [label], beyond naming it.
+     * "instagram" and "open instagram" have no purpose; "instagram reply to Ana" does.
+     */
+    fun hasPurpose(text: String, label: String): Boolean {
+        val name = tokens(label).toSet()
+        return tokens(text).any { it !in name && it !in filler && it.length >= 2 }
     }
 }

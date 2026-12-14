@@ -42,4 +42,19 @@ class GateTest {
         assertFalse(Gate.matches(c, c.dropLast(1)))
         assertTrue(Gate.newCode(false).none { it in "01OIL" })
     }
+
+    @Test fun `reopen codes grow through the day and are longer when flagged`() {
+        assertEquals(5, Gate.reopenCodeLength(opensToday = 1, flagged = false))
+        assertEquals(9, Gate.reopenCodeLength(opensToday = 5, flagged = false))
+        assertEquals(13, Gate.reopenCodeLength(opensToday = 5, flagged = true))
+        assertEquals(20, Gate.reopenCodeLength(opensToday = 40, flagged = false))
+        assertEquals(12, Gate.newCode(12).length)
+    }
+
+    @Test fun `only openings in the last 30 minutes count as reopening`() {
+        val now = 10 * 3_600_000L
+        val opens = listOf(now - 31 * 60_000L, now - 20 * 60_000L, now - 5 * 60_000L)
+        assertEquals(2, Gate.recentOpens(opens, now).size)
+        assertTrue(Gate.recentOpens(listOf(now - 31 * 60_000L), now).isEmpty())
+    }
 }

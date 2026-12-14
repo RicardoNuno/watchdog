@@ -24,10 +24,10 @@ class LauncherActivity : ComponentActivity() {
             WatchdogTheme {
                 BackHandler { vm.reset() } // a home screen has nothing behind it
                 // Setup must be finished before the launcher can do anything.
-                LaunchedEffect(vm.setupDone) {
+                LaunchedEffect(vm.setupDone, vm.checks) {
                     if (vm.setupDone == false) startActivity(Intent(this@LauncherActivity, MainActivity::class.java))
                 }
-                LauncherScreen(vm, onOpen = ::open, onStats = { openWatchdog(MainActivity.OPEN_STATS) }, onSettings = { openWatchdog(MainActivity.OPEN_SETTINGS) })
+                LauncherScreen(vm, onOpen = ::open, onReopen = { startActivity(ReopenActivity.intent(this, it)) }, onStats = { openWatchdog(MainActivity.OPEN_STATS) }, onSettings = { openWatchdog(MainActivity.OPEN_SETTINGS) })
             }
         }
     }

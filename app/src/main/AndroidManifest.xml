@@ -78,6 +78,13 @@
 
         <!-- Bypass prompt and time up: own task, gone from recents, never kept in history. -->
         <activity
+            android:name=".launcher.ReopenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".gate.BypassActivity"
             android:exported="false"
             android:taskAffinity="com.watchdog.app.gate"

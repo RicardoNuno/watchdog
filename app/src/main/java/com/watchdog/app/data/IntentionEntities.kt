@@ -26,6 +26,17 @@ interface LaunchDao {
     @Insert
     suspend fun insert(launch: Launch): Long
 
+    /** Most recent distinct intentions used for an app, newest first. */
+    @Query(
+        "SELECT intention FROM launch WHERE kind = 'INTENTION' AND packageName = :pkg AND intention != '' " +
+            "GROUP BY lower(intention) ORDER BY MAX(timestamp) DESC LIMIT :limit",
+    )
+    suspend fun recentIntentions(pkg: String, limit: Int): List<String>
+
+    /** Times an app was opened through the launcher since [since]. */
+    @Query("SELECT timestamp FROM launch WHERE kind = 'INTENTION' AND packageName = :pkg AND timestamp >= :since")
+    suspend fun opensSince(pkg: String, since: Long): List<Long>
+
     @Query("SELECT COUNT(*) FROM launch WHERE kind = 'EMPTY_CHECK' AND timestamp >= :since")
     suspend fun emptyChecksSince(since: Long): Int
 }

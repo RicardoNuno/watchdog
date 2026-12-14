@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.watchdog.app.ui.components.Card
+import com.watchdog.app.ui.components.Chips
 import com.watchdog.app.ui.components.H1
 import com.watchdog.app.ui.components.LinkButton
 import com.watchdog.app.ui.components.Note
@@ -65,7 +66,7 @@ import java.time.format.FormatStyle
 /** Launcher · "What do you want to do?" */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onStats: () -> Unit, onSettings: () -> Unit) {
+fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onReopen: (Reopen) -> Unit, onStats: () -> Unit, onSettings: () -> Unit) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val typing = WindowInsets.isImeVisible
@@ -83,13 +84,17 @@ fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onStats: () 
         if (!typing) Clock()
         Stack {
             vm.endedLabel?.let { Note("Your time for $it ended.") }
+            vm.today?.let { t ->
+                if (t.pickups > 0) Text("This is your ${ordinal(t.pickups)} pick-up today", style = Wd.body)
+                if (t.pickups >= LauncherViewModel.GOAL_AFTER_PICKUPS && vm.goal.isNotBlank()) Note("Your goal: “${vm.goal}”")
+            }
             H1("What do you want to do?")
             Small("Say it in a few words")
             WdField(
                 value = vm.intention,
                 onValueChange = vm::onIntention,
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { vm.openSelected()?.let { focus.clearFocus(); onOpen(it) } }),
+                keyboardActions = KeyboardActions(onGo = { focus.clearFocus(); vm.openSelected(onOpen, onReopen) }),
             )
         }
         val match = vm.matches.getOrNull(vm.selected)
@@ -99,28 +104,41 @@ fun LauncherScreen(vm: LauncherViewModel, onOpen: (String) -> Unit, onStats: () 
                     AppIcon(match.packageName, match.label, fallbackBackground = Wd.accentTint, fallbackForeground = Wd.accent)
                     Column(Modifier.weight(1f)) {
                         Text(match.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Wd.ink)
-                        Text(vm.intention.trim().replaceFirstChar { it.uppercase() }, fontSize = 14.sp, color = Wd.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!vm.needsPurpose) Text(vm.intention.trim().replaceFirstChar { it.uppercase() }, fontSize = 14.sp, color = Wd.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (vm.matches.size > 1) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Small("Or")
                         vm.matches.forEachIndexed { i, m ->
-                            if (i != vm.selected) LinkButton(m.label, onClick = { vm.selected = i })
+                            if (i != vm.selected) LinkButton(m.label, onClick = { vm.select(i) })
                         }
                     }
                 }
-                Stack(gap = 8.dp) {
-                    Small("Time box")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LauncherViewModel.TIMEBOX_OPTIONS.forEach { m ->
-                            WdChip("$m min", selected = vm.timebox == m, onClick = { vm.timebox = m }, modifier = Modifier.weight(1f))
+                if (vm.needsPurpose) {
+                    // Naming the app is not enough: say what for.
+                    Stack(gap = 8.dp) {
+                        Text("${match.label}, to do what?", style = Wd.label)
+                        if (vm.pastIntentions.isNotEmpty()) {
+                            Small("Like before")
+                            Chips { vm.pastIntentions.forEach { p -> WdChip(p, selected = false, onClick = { vm.onIntention(p) }) } }
+                        } else {
+                            Small("Add what for after the name.")
                         }
                     }
+                } else {
+                    Stack(gap = 8.dp) {
+                        Small("Time box")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LauncherViewModel.TIMEBOX_OPTIONS.forEach { m ->
+                                WdChip("$m min", selected = vm.timebox == m, onClick = { vm.timebox = m }, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    PrimaryButton("Open for ${vm.timebox} min", minHeight = 48.dp, onClick = {
+                        focus.clearFocus(); vm.openSelected(onOpen, onReopen)
+                    })
                 }
-                PrimaryButton("Open for ${vm.timebox} min", minHeight = 48.dp, onClick = {
-                    vm.openSelected()?.let { focus.clearFocus(); onOpen(it) }
-                })
             }
         } else if (vm.intention.isNotBlank()) {
             Small("No app matches yet. Try naming the app.")

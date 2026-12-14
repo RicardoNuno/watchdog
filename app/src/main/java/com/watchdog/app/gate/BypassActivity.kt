@@ -70,8 +70,12 @@ class BypassActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     goal = (application as WatchdogApp).database.rulesDao().profileNow()?.goal.orEmpty()
                 }
-                BypassScreen(
-                    label = label, flagged = flagged, code = code, goal = goal,
+                CodeScreen(
+                    title = "$label opened without the launcher",
+                    body = "You didn’t choose this. Type the code to continue.",
+                    hint = if (flagged) "A new code every time. Flagged apps get a longer one." else "A new code every time.",
+                    continueLabel = "Continue to $label",
+                    flagged = flagged, code = code, goal = goal,
                     onContinue = {
                         WatchdogAccessibilityService.instance?.grant(pkg)
                         finish()
@@ -107,13 +111,25 @@ class BypassActivity : ComponentActivity() {
     }
 }
 
+/** A code to copy before continuing: the bypass prompt and the reopen screen. */
 @Composable
-private fun BypassScreen(label: String, flagged: Boolean, code: String, goal: String, onContinue: () -> Unit, onBack: () -> Unit) {
+fun CodeScreen(
+    title: String,
+    body: String,
+    hint: String,
+    continueLabel: String,
+    flagged: Boolean,
+    code: String,
+    goal: String,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+    extra: @Composable () -> Unit = {},
+) {
     var typed by remember { mutableStateOf("") }
     val ok = Gate.matches(code, typed)
     WdScreen(
         bottom = {
-            SecondaryButton("Continue to $label", onClick = onContinue, enabled = ok)
+            SecondaryButton(continueLabel, onClick = onContinue, enabled = ok)
             PrimaryButton("Back to the launcher", onClick = onBack)
         },
     ) {
@@ -125,14 +141,15 @@ private fun BypassScreen(label: String, flagged: Boolean, code: String, goal: St
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Wd.flagTint).padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
-            H1("$label opened without the launcher")
-            Body("You didn’t choose this. Type the code to continue.")
+            H1(title)
+            Body(body)
+            extra()
         }
         // Shown as plain text, not selectable, so it has to be typed.
         Text(
             code,
             fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold,
-            fontSize = if (code.length > 8) 26.sp else 34.sp, letterSpacing = 0.18.sp * (if (code.length > 8) 26 else 34),
+            fontSize = codeSize(code.length), letterSpacing = codeSize(code.length) * 0.18f,
             textAlign = TextAlign.Center, color = Wd.ink,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Wd.surface)
                 .drawBehind {
@@ -156,8 +173,15 @@ private fun BypassScreen(label: String, flagged: Boolean, code: String, goal: St
                 ),
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 20.sp, letterSpacing = 3.6.sp, color = Wd.ink),
             )
-            Small(if (flagged) "A new code every time. Flagged apps get a longer one." else "A new code every time.")
+            Small(hint)
         }
         if (goal.isNotBlank()) Note("Your goal: “$goal”")
     }
+}
+
+/** Long codes get smaller so they still fit on one or two lines. */
+private fun codeSize(length: Int) = when {
+    length <= 8 -> 34.sp
+    length <= 12 -> 26.sp
+    else -> 22.sp
 }

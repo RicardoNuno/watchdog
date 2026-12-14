@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.watchdog.app.WatchdogApp
 import com.watchdog.app.data.Launch
 import com.watchdog.app.gate.Timeboxes
+import com.watchdog.app.gate.Gate
+import com.watchdog.app.gate.WatchdogAccessibilityService
 import com.watchdog.app.gate.Timebox
 import com.watchdog.app.metrics.Today
 import com.watchdog.app.monitor.UsageAccess
@@ -35,6 +37,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var today by mutableStateOf<TodayLine?>(null)
         private set
+    /** Bumped each time setup is checked, so the screen re-acts on every show, not only on change. */
+    var checks by mutableIntStateOf(0)
+        private set
+
     /** null until known. */
     var setupDone by mutableStateOf<Boolean?>(null)
         private set
@@ -45,8 +51,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         viewModelScope.launch {
             val profile = db.rulesDao().profileNow()
+            goal = profile?.goal.orEmpty()
             val done = profile?.setupDoneAt != null
             setupDone = done
+            checks++
             if (!done) return@launch
             withContext(Dispatchers.Default) {
                 val since = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
@@ -72,7 +80,37 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateMatches() {
         matches = IntentEngine.match(intention, candidates)
         selected = 0
+        loadPastIntentions()
     }
+
+    /** The app is named but nothing says what for: it won't open until the purpose is added. */
+    val needsPurpose: Boolean
+        get() = matches.getOrNull(selected)?.let { it.named && !IntentEngine.hasPurpose(intention, it.label) } ?: false
+
+    /** Earlier purposes for the app, offered as one-tap choices when the purpose is missing. */
+    var pastIntentions by mutableStateOf<List<String>>(emptyList())
+        private set
+    private var pastFor: String? = null
+
+    fun select(i: Int) {
+        selected = i
+        loadPastIntentions()
+    }
+
+    private fun loadPastIntentions() {
+        val m = matches.getOrNull(selected)
+        if (m?.packageName == pastFor) return
+        pastFor = m?.packageName
+        pastIntentions = emptyList()
+        if (m == null || !m.named) return
+        viewModelScope.launch {
+            pastIntentions = db.launchDao().recentIntentions(m.packageName, 6)
+                .filter { IntentEngine.hasPurpose(it, m.label) }.take(3)
+        }
+    }
+
+    var goal by mutableStateOf("")
+        private set
 
     /** "Your time for X ended": shown once, after a closed app was tapped in Recents. */
     var endedLabel by mutableStateOf<String?>(null)
@@ -85,34 +123,80 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         resets++
         intention = ""
         matches = emptyList()
+        pastFor = null
+        pastIntentions = emptyList()
         timebox = TIMEBOX_OPTIONS.first()
     }
 
-    /** @return the package to start, after logging the launch and storing the time box. */
-    fun openSelected(): String? {
-        val m = matches.getOrNull(selected) ?: return null
-        val now = System.currentTimeMillis()
-        val launch = Launch(
-            timestamp = now, kind = "INTENTION", intention = intention.trim(),
-            suggestedPackage = matches.first().packageName, packageName = m.packageName, timeboxMinutes = timebox,
-        )
-        viewModelScope.launch { db.launchDao().insert(launch) }
-        Timeboxes.put(getApplication(), Timebox(m.packageName, intention.trim(), timebox, now + timebox * 60_000L))
-        return m.packageName
+    /**
+     * Opens the chosen app, or, if it was opened through the launcher in the last 30 minutes,
+     * hands a [Reopen] to [onReopen] so a code is asked first.
+     */
+    fun openSelected(onOpen: (String) -> Unit, onReopen: (Reopen) -> Unit) {
+        val m = matches.getOrNull(selected) ?: return
+        if (needsPurpose) return
+        val open = Opening(m.packageName, intention.trim(), matches.first().packageName, timebox)
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val today = db.launchDao().opensSince(m.packageName, startOfDay(now))
+            val recent = Gate.recentOpens(today, now)
+            if (recent.isEmpty()) {
+                start(getApplication(), open)
+                onOpen(m.packageName)
+            } else {
+                val flagged = db.rulesDao().appRulesNow().any { it.packageName == m.packageName && it.mode == AppMode.FLAGGED.name }
+                onReopen(
+                    Reopen(
+                        open, m.label, flagged,
+                        timesInWindow = recent.size + 1,
+                        minutes = ((now - recent.min()) / 60_000L).toInt().coerceAtLeast(1),
+                        codeLength = Gate.reopenCodeLength(today.size, flagged),
+                    ),
+                )
+            }
+        }
     }
 
     fun openDirect(pkg: String) {
         viewModelScope.launch { db.launchDao().insert(Launch(timestamp = System.currentTimeMillis(), kind = "DIRECT", packageName = pkg)) }
     }
 
+    /** Nothing to do: log it and lock the phone, so an empty check ends at once. */
     fun emptyCheck() {
-        viewModelScope.launch {
-            db.launchDao().insert(Launch(timestamp = System.currentTimeMillis(), kind = "EMPTY_CHECK", intention = intention.trim()))
-        }
+        val launch = Launch(timestamp = System.currentTimeMillis(), kind = "EMPTY_CHECK", intention = intention.trim())
+        viewModelScope.launch { db.launchDao().insert(launch) }
         reset()
+        WatchdogAccessibilityService.instance?.lockNow()
     }
 
     companion object {
         val TIMEBOX_OPTIONS = listOf(3, 5, 10)
+
+        /** Logs the launch and gives the app its time box. Used directly and after a reopen code. */
+        fun start(app: Application, o: Opening) {
+            val now = System.currentTimeMillis()
+            val launch = Launch(
+                timestamp = now, kind = "INTENTION", intention = o.intention,
+                suggestedPackage = o.suggested, packageName = o.packageName, timeboxMinutes = o.minutes,
+            )
+            (app as WatchdogApp).scope.launch { app.database.launchDao().insert(launch) }
+            Timeboxes.put(app, Timebox(o.packageName, o.intention, o.minutes, now + o.minutes * 60_000L))
+        }
+
+        private fun startOfDay(now: Long): Long =
+            java.util.Calendar.getInstance().apply {
+                timeInMillis = now
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+        /** From this pick-up of the day on, the launcher also shows the goal. */
+        const val GOAL_AFTER_PICKUPS = 20
     }
 }
+
+/** An app about to be opened with an intention and a time box. */
+data class Opening(val packageName: String, val intention: String, val suggested: String, val minutes: Int)
+
+/** The same app opened again soon: what the reopen screen needs. */
+data class Reopen(val opening: Opening, val label: String, val flagged: Boolean, val timesInWindow: Int, val minutes: Int, val codeLength: Int)

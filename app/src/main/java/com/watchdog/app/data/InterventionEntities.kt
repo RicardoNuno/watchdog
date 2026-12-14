@@ -9,7 +9,8 @@ import androidx.room.Query
 /**
  * One intervention and how the user answered it.
  * kind: BYPASS_SHOWN, BYPASS_CONTINUED, BYPASS_BACK, TIMEBOX_ENDED, LOCKED, NEW_INTENTION, SCREEN_OFF_HOME,
- * CLOSED (time ended while minimised), ENDED_REOPENED (a closed app tapped in Recents).
+ * CLOSED (time ended while minimised), ENDED_REOPENED (a closed app tapped in Recents),
+ * REOPEN_SHOWN, REOPEN_CONTINUED, REOPEN_BACK (the same app opened again within 30 min).
  */
 @Entity(tableName = "intervention")
 data class Intervention(

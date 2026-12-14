@@ -49,7 +49,25 @@ class Gate {
         fun codeLength(flagged: Boolean) = if (flagged) 10 else 6
 
         fun newCode(flagged: Boolean, random: kotlin.random.Random = kotlin.random.Random.Default): String =
-            (1..codeLength(flagged)).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+            newCode(codeLength(flagged), random)
+
+        fun newCode(length: Int, random: kotlin.random.Random = kotlin.random.Random.Default): String =
+            (1..length).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+
+        /** Opening an app again within this time after the last opening asks for a code. */
+        const val REOPEN_WINDOW_MS = 30 * 60_000L
+        private const val REOPEN_MIN = 4
+        private const val REOPEN_MAX = 20
+
+        /**
+         * Reopen code length: one character more for each time the app was opened today, flagged
+         * apps four more, at most [REOPEN_MAX].
+         */
+        fun reopenCodeLength(opensToday: Int, flagged: Boolean): Int =
+            (REOPEN_MIN + opensToday + if (flagged) 4 else 0).coerceAtMost(REOPEN_MAX)
+
+        /** Openings of one app within the window before [now], if any: the code is needed. */
+        fun recentOpens(opens: List<Long>, now: Long): List<Long> = opens.filter { now - it in 0 until REOPEN_WINDOW_MS }
 
         /** Case and spaces don't matter. */
         fun matches(code: String, typed: String) = typed.filterNot { it.isWhitespace() }.equals(code, ignoreCase = true)
